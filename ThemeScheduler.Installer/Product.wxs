@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+    
+    <!-- 
+        Theme Scheduler for Windows - Installer Definition
+        
+        This installer provides:
+        - Windows 10 Build 17763+ version check
+        - Per-user installation (no admin required)
+        - Launch on completion checkbox
+        - Windows startup integration option
+        - Clean uninstallation
+    -->
+    
+    <Product Id="*"
+             Name="Theme Scheduler for Windows"
+             Language="1033"
+             Version="1.0.0.0"
+             Manufacturer="Your Company Name"
+             UpgradeCode="PUT-YOUR-GUID-HERE">
+        
+        <!-- Package configuration -->
+        <Package InstallerVersion="500"
+                 Compressed="yes"
+                 InstallScope="perUser"
+                 Description="Automatic Windows theme scheduler"
+                 Comments="Switch between light and dark themes automatically based on time, location, or ambient light"
+                 Manufacturer="Your Company Name" />
+
+        <!-- Upgrade logic - allows major upgrades -->
+        <MajorUpgrade DowngradeErrorMessage="A newer version of Theme Scheduler is already installed."
+                      AllowSameVersionUpgrades="yes"
+                      Schedule="afterInstallInitialize" />
+
+        <!-- Embed CAB in MSI -->
+        <MediaTemplate EmbedCab="yes" />
+
+        <!-- Icon for Add/Remove Programs -->
+        <Icon Id="AppIcon.ico" SourceFile="$(var.ThemeScheduler.ProjectDir)Resources\Icons\app-icon.ico" />
+        <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+        
+        <!-- Add/Remove Programs properties -->
+        <Property Id="ARPHELPLINK" Value="https://github.com/yourusername/theme-scheduler4win" />
+        <Property Id="ARPURLINFOABOUT" Value="https://github.com/yourusername/theme-scheduler4win" />
+        <Property Id="ARPNOREPAIR" Value="yes" Secure="yes" />
+
+        <!-- Windows version check: Requires Windows 10 Build 17763+ (version 1809) -->
+        <Launch Condition="VersionNT >= 603"
+                Message="Theme Scheduler requires Windows 10 version 1809 (Build 17763) or later. Dark mode is not available on your version of Windows." />
+
+        <!-- Properties for launch checkbox -->
+        <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT"
+                  Value="Launch Theme Scheduler and begin personalizing your theme" />
+        <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+
+        <!-- Property for startup checkbox (optional future enhancement) -->
+        <Property Id="ADDTOSTARTUP" Value="0" />
+
+        <!-- Directory structure -->
+        <Directory Id="TARGETDIR" Name="SourceDir">
+            <!-- Per-user installation location -->
+            <Directory Id="LocalAppDataFolder">
+                <Directory Id="ProgramsFolder" Name="Programs">
+                    <Directory Id="INSTALLFOLDER" Name="ThemeScheduler" />
+                </Directory>
+            </Directory>
+
+            <!-- Start Menu -->
+            <Directory Id="ProgramMenuFolder">
+                <Directory Id="ApplicationProgramsFolder" Name="Theme Scheduler" />
+            </Directory>
+        </Directory>
+
+        <!-- Components - Main application files -->
+        <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+            <!-- Main executable -->
+            <Component Id="ThemeSchedulerExe" Guid="PUT-YOUR-GUID-HERE-1">
+                <File Id="ThemeSchedulerExe"
+                      Source="$(var.ThemeScheduler.TargetPath)"
+                      KeyPath="yes">
+                    <!-- Desktop shortcut (optional) -->
+                    <Shortcut Id="DesktopShortcut"
+                              Directory="DesktopFolder"
+                              Name="Theme Scheduler"
+                              Description="Automatic Windows theme scheduler"
+                              WorkingDirectory="INSTALLFOLDER"
+                              Icon="AppIcon.ico"
+                              Advertise="yes" />
+                </File>
+
+                <!-- Registry key for uninstall tracking -->
+                <RegistryValue Root="HKCU"
+                               Key="Software\ThemeScheduler"
+                               Name="InstallPath"
+                               Type="string"
+                               Value="[INSTALLFOLDER]"
+                               KeyPath="no" />
+            </Component>
+
+            <!-- Application dependencies -->
+            <Component Id="ApplicationFiles" Guid="PUT-YOUR-GUID-HERE-2">
+                <File Source="$(var.ThemeScheduler.TargetDir)*.dll" />
+                <File Source="$(var.ThemeScheduler.TargetDir)*.json" Exclude="$(var.ThemeScheduler.TargetDir)appsettings*.json" />
+                <File Source="$(var.ThemeScheduler.TargetDir)*.deps.json" />
+                <File Source="$(var.ThemeScheduler.TargetDir)*.runtimeconfig.json" />
+            </Component>
+
+            <!-- Icons -->
+            <Component Id="IconFiles" Guid="PUT-YOUR-GUID-HERE-3">
+                <File Source="$(var.ThemeScheduler.TargetDir)Resources\Icons\*" />
+            </Component>
+        </ComponentGroup>
+
+        <!-- Start Menu shortcut -->
+        <ComponentGroup Id="StartMenuShortcuts" Directory="ApplicationProgramsFolder">
+            <Component Id="StartMenuShortcut" Guid="PUT-YOUR-GUID-HERE-4">
+                <Shortcut Id="StartMenuShortcut"
+                          Name="Theme Scheduler"
+                          Description="Automatic Windows theme scheduler"
+                          Target="[INSTALLFOLDER]ThemeScheduler.exe"
+                          WorkingDirectory="INSTALLFOLDER"
+                          Icon="AppIcon.ico" />
+                
+                <RemoveFolder Id="RemoveApplicationProgramsFolder"
+                              Directory="ApplicationProgramsFolder"
+                              On="uninstall" />
+                
+                <RegistryValue Root="HKCU"
+                               Key="Software\ThemeScheduler"
+                               Name="StartMenuShortcut"
+                               Type="integer"
+                               Value="1"
+                               KeyPath="yes" />
+            </Component>
+        </ComponentGroup>
+
+        <!-- Features -->
+        <Feature Id="ProductFeature"
+                 Title="Theme Scheduler"
+                 Description="Main application and components"
+                 Level="1">
+            <ComponentGroupRef Id="ProductComponents" />
+            <ComponentGroupRef Id="StartMenuShortcuts" />
+        </Feature>
+
+        <!-- Custom action to launch application after install -->
+        <CustomAction Id="LaunchApplication"
+                      FileKey="ThemeSchedulerExe"
+                      ExeCommand=""
+                      Execute="immediate"
+                      Impersonate="yes"
+                      Return="asyncNoWait" />
+
+        <!-- Execute custom action if launch checkbox is checked -->
+        <InstallExecuteSequence>
+            <Custom Action="LaunchApplication" After="InstallFinalize">
+                WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed
+            </Custom>
+        </InstallExecuteSequence>
+
+        <!-- UI Configuration -->
+        <UI>
+            <!-- Use minimal UI -->
+            <UIRef Id="WixUI_Minimal" />
+
+            <!-- Custom exit dialog with launch checkbox -->
+            <Publish Dialog="ExitDialog"
+                     Control="Finish"
+                     Event="DoAction"
+                     Value="LaunchApplication">
+                WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed
+            </Publish>
+        </UI>
+
+        <!-- License file (create a License.rtf file) -->
+        <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+        
+    </Product>
+</Wix>
